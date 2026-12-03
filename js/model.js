@@ -4,6 +4,8 @@ export const REL_ORDER = ["Self", "Peer", "Subordinate", "Supervisor"];
 
 export const linkKey = (grade, rel) => `${grade}||${rel}`;
 
+
+
 const relRank = (rel) => {
   const i = REL_ORDER.indexOf(rel);
   return i >= 0 ? i : 90 + rel.charCodeAt(0);
