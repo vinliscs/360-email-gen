@@ -23,6 +23,8 @@ const state = {
   bodyView: "html", // "html" | "text"
   previewOpen: true, // live-preview card collapsed state
   search: "",
+  targetedFilter: "all", // "all" | "targeted" | "non-targeted"
+  gradeFilter: "", // grade of targeted (self-assessment) officers; "" = all grades
   pasteText: "",
   bulkText: "",
   formsPaste: "",
@@ -83,7 +85,32 @@ function flash(elId, msg) {
 
 const chip = (label, value, tone = "") => `<span class="chip ${tone}"><b>${value}</b> ${label}</span>`;
 
-const currentEmail = () => view.emails.find((e) => e.key === state.selectedAssessor) || view.emails[0];
+// "Targeted" = the assessor is themselves a roster officer who will conduct a self assessment
+const isSelfAssignment = (a) => a.relationship === "Self";
+
+function filteredEmails() {
+  const targetedGradesByKey = new Map(); // assessor key -> Set of grades they self-assess
+  for (const a of view.assignments) {
+    if (!isSelfAssignment(a)) continue;
+    const k = a.assessorEmail.toLowerCase();
+    if (!targetedGradesByKey.has(k)) targetedGradesByKey.set(k, new Set());
+    targetedGradesByKey.get(k).add(a.grade);
+  }
+  const q = state.search.trim().toLowerCase();
+  return view.emails.filter((e) => {
+    const targeted = targetedGradesByKey.has(e.key);
+    if (state.targetedFilter === "targeted" && !targeted) return false;
+    if (state.targetedFilter === "non-targeted" && targeted) return false;
+    if (state.gradeFilter && !(targetedGradesByKey.get(e.key) || new Set()).has(state.gradeFilter)) return false;
+    if (q && !(e.to.toLowerCase().includes(q) || (e.assessorName || "").toLowerCase().includes(q))) return false;
+    return true;
+  });
+}
+
+const currentEmail = () => {
+  const list = filteredEmails();
+  return list.find((e) => e.key === state.selectedAssessor) || list[0];
+};
 
 function selectHtml(headers, role, value, extra = "") {
   return `<select class="in" data-role="${role}" ${extra}>
@@ -472,13 +499,37 @@ function step3Html() {
    Render: step 4 — generate & export
 ================================================================ */
 
+// Grades of targeted (self-assessment) officers, for the grade filter dropdown
+const targetedGrades = () => {
+  const grades = new Set();
+  for (const a of view.assignments) {
+    if (isSelfAssignment(a)) grades.add(a.grade);
+  }
+  return [...grades].sort();
+};
+
+function previewFiltersHtml() {
+  const grades = targetedGrades();
+  const opt = (value, label, selected) => `<option value="${esc(value)}" ${selected ? "selected" : ""}>${esc(label)}</option>`;
+  const targetedOpts = [
+    opt("all", "All assessors", state.targetedFilter === "all"),
+    opt("targeted", "Targeted (self assessment)", state.targetedFilter === "targeted"),
+    opt("non-targeted", "Non-targeted", state.targetedFilter === "non-targeted"),
+  ].join("");
+  const gradeOpts = state.targetedFilter === "targeted"
+    ? opt("", "All grades") + grades.map((g) => opt(g, g, state.gradeFilter === g)).join("")
+    : "";
+  return `
+    <div class="filter-row">
+      <select class="in filter" data-role="targeted-filter" title="Filter by whether the assessor is a targeted officer who will conduct a self assessment">${targetedOpts}</select>
+      ${gradeOpts ? `<select class="in filter" data-role="grade-filter" title="Filter targeted assessors by grade">${gradeOpts}</select>` : ""}
+    </div>`;
+}
+
 function listItemsHtml() {
-  const q = state.search.trim().toLowerCase();
-  const list = q
-    ? view.emails.filter((e) => e.to.toLowerCase().includes(q) || (e.assessorName || "").toLowerCase().includes(q))
-    : view.emails;
+  const list = filteredEmails();
   const current = currentEmail();
-  if (!list.length) return `<p class="fine">No assessor matches that search.</p>`;
+  if (!list.length) return `<p class="fine">No assessor matches the current filters${state.search.trim() ? " / search" : ""}.</p>`;
   return list.map((e) => `
     <button class="assessor ${current && e.key === current.key ? "selected" : ""}" data-action="select-assessor" data-key="${esc(e.key)}">
       <span class="a-top">
@@ -574,7 +625,8 @@ function step4Html() {
     </div>
     <div class="stack">
       <section class="card">
-        <h2 class="card-title">Preview emails <span class="muted">(${view.emails.length})</span></h2>
+        <h2 class="card-title">Preview emails <span class="muted" id="preview-count">(${filteredEmails().length}${filteredEmails().length !== view.emails.length ? ` of ${view.emails.length}` : ""})</span></h2>
+        ${previewFiltersHtml()}
         <input class="in" data-role="search" placeholder="Search assessor…" value="${esc(state.search)}" />
         <div id="assessor-list" class="assessor-list">${listItemsHtml()}</div>
       </section>
@@ -686,7 +738,16 @@ document.addEventListener("change", (e) => {
   else if (role === "pair-name") state.mapping.widePairs[i].nameColumn = el.value;
   else if (role === "pair-email") state.mapping.widePairs[i].emailColumn = el.value;
   else if (role === "self-toggle") state.mapping.selfFromOfficer = el.checked;
-  else return;
+  else if (role === "targeted-filter") {
+    state.targetedFilter = el.value;
+    if (state.targetedFilter !== "targeted") state.gradeFilter = "";
+    render();
+    return;
+  } else if (role === "grade-filter") {
+    state.gradeFilter = el.value;
+    render();
+    return;
+  } else return;
   render();
 });
 
@@ -712,9 +773,13 @@ document.addEventListener("input", (e) => {
     renderPreview();
   } else if (role === "search") {
     state.search = el.value;
-    view = derived();
     renderList();
     renderPreview();
+    const countEl = $("#preview-count");
+    if (countEl) {
+      const n = filteredEmails().length;
+      countEl.textContent = `(${n}${n !== view.emails.length ? ` of ${view.emails.length}` : ""})`;
+    }
   }
 });
 

@@ -358,6 +358,8 @@ main.wrap { padding-bottom: 40px; }
 
 /* ---------- assessor list & preview ---------- */
 
+.filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.filter-row .filter { width: auto; flex: 1 1 180px; }
 .assessor-list { display: flex; flex-direction: column; gap: 6px; max-height: 250px; overflow: auto; margin-top: 10px; padding-right: 4px; }
 .assessor {
   display: block;
