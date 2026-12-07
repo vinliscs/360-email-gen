@@ -46,9 +46,14 @@ then open <http://localhost:8000>.
    officer's own email column).
 3. **Form links** — one URL per grade × relationship (e.g. 4 grades × 4 relationships = 16
    forms). Bulk paste: `Grade A, Peer, https://forms.gle/…`.
-4. **Generate emails** — per-assessor emails with a table of officers and links. Preview the
-   email as **HTML** (a real `<table>`, exactly as recipients will see it) or as **plain text**,
-   then copy a single email (text or HTML), open it in your mail app, or export:
+4. **Generate emails** — per-assessor emails with a table of officers and links. A ready-to-use,
+   pre-formatted template ships by default (bold headings, a numbered "what to do next" list, placeholders
+   for org / deadline / signature), so a first-time user can load the sample roster and click straight
+   through to export. The body template supports simple rich text: `**bold**`, `__underline__`, `*italic*`,
+   `` `code` `` inline, and `- item` / `1. item` lists (a small toolbar above the template inserts them,
+   with a collapsible live preview underneath). Preview the email as **HTML** (a real `<table>`, exactly as
+   recipients will see it) or as **plain text**, then copy a single email (text or HTML), open it in your
+   mail app, or export:
    - **Mail-merge CSV** (To / Subject / Body / BodyHTML) for GMass, YAMM, etc. Map `Body` for
      plain-text sending or `BodyHTML` for a proper HTML table in the email.
    - **All emails (.txt)** (plain text)
@@ -74,5 +79,5 @@ anywhere.
 | `js/parse.js` | CSV/TSV + .xlsx reading (built-in zip inflate + XML, no libraries) |
 | `js/forms_sheet.js` | Import form links from a Google Sheet (grade × self/peer/subordinate/supervisor form URLs) |
 | `js/model.js` | Column auto-detection, assignment computation, duplicates |
-| `js/email.js` | Templates, plain-text + HTML table formatters, per-assessor email builder |
+| `js/email.js` | Templates, rich-text → HTML formatter, plain-text + HTML table formatters, per-assessor email builder |
 | `js/export.js` | Clipboard, downloads, mailto, mail-merge CSV |

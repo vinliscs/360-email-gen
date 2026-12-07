@@ -1,7 +1,10 @@
 // app.js — state, rendering and event wiring
 
 import { REL_ORDER, linkKey, relSort, autoDetectMapping, computeAssignments } from "./model.js";
-import { defaultSettings, buildEmails, SAMPLE_CSV } from "./email.js";
+import { defaultSettings, buildEmails, htmlBody, TABLE_MARKER, SAMPLE_CSV } from "./email.js";
+
+// Local copy of the {placeholder} filler so the live preview can substitute sample values
+const fill = (tpl, vars) => String(tpl).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? `{${k}}`);
 import { parseFile, parseDelimited } from "./parse.js";
 import { parseFormsSheet } from "./forms_sheet.js";
 import { copyText, downloadText, toMailMergeCsv, toAllText, mailtoUrl } from "./export.js";
@@ -18,6 +21,7 @@ const state = {
   settings: { ...defaultSettings },
   selectedAssessor: null,
   bodyView: "html", // "html" | "text"
+  previewOpen: true, // live-preview card collapsed state
   search: "",
   pasteText: "",
   bulkText: "",
@@ -39,6 +43,16 @@ const PLACEHOLDERS = [
   ["{assignments}", "table of officers + form links (only relevant assessment types; proper HTML table in the HTML version)"],
   ["{signature}", "sign-off name"],
 ];
+
+// Sample values used to render the live rich-text preview of the body template
+const PLACEHOLDER_SAMPLES = {
+  assessor_name: "Alex Tan",
+  org: "our organisation",
+  deadline: "Friday, 30 October 2026",
+  officer_count: "2",
+  plural: "s",
+  signature: "The HR Team",
+};
 
 /* ================================================================
    Helpers
@@ -210,6 +224,7 @@ function render() {
     : "";
   $("#step").innerHTML = state.step === 1 ? step1Html() : state.step === 2 ? step2Html() : state.step === 3 ? step3Html() : step4Html();
   $("#step-nav").innerHTML = stepNavHtml();
+  if (state.step === 4) setTimeout(renderRichPreview, 0);
 }
 
 function statsHtml() {
@@ -519,7 +534,27 @@ function step4Html() {
           <div class="field-sm"><label class="lbl">Signature</label><input class="in" data-role="setting" data-key="signature" value="${esc(s.signature)}" /></div>
         </div>
         <div class="field-sm"><label class="lbl">Subject line</label><input class="in" data-role="setting" data-key="subject" value="${esc(s.subject)}" /></div>
-        <div class="field-sm"><label class="lbl">Body template</label><textarea class="ta mono" rows="10" data-role="setting" data-key="body">${esc(s.body)}</textarea></div>
+        <div class="field-sm">
+          <label class="lbl">Body template</label>
+          <div class="rt-toolbar" id="rt-toolbar">
+            <button type="button" class="rt-btn" data-action="rt-format" data-wrap="**" title="Bold — wrap selection in **…**"><b>B</b></button>
+            <button type="button" class="rt-btn" data-action="rt-format" data-wrap="__" title="Underline — wrap selection in __…__"><u>U</u></button>
+            <button type="button" class="rt-btn" data-action="rt-format" data-wrap="*" title="Italic — wrap selection in *…*"><i>I</i></button>
+            <button type="button" class="rt-btn" data-action="rt-format" data-wrap="&#96;" title="Code — wrap selection in backticks"><code>&lt;/&gt;</code></button>
+            <span class="rt-sep"></span>
+            <button type="button" class="rt-btn" data-action="rt-format" data-block="bullet" title="Bullet list — prefix selected lines with “- ”">• List</button>
+            <button type="button" class="rt-btn" data-action="rt-format" data-block="number" title="Numbered list — prefix selected lines with “1. ”">1. List</button>
+            <span class="rt-hint">rich text: <code>**bold**</code> <code>__underline__</code> <code>*italic*</code> <code>&#96;code&#96;</code> · lists: <code>- item</code> or <code>1. item</code></span>
+          </div>
+          <textarea class="ta mono" id="body-template" rows="10" data-role="setting" data-key="body">${esc(s.body)}</textarea>
+        </div>
+        <div class="rt-preview ${state.previewOpen ? "" : "collapsed"}" id="rt-preview">
+          <button type="button" class="rt-preview-head" data-action="toggle-preview" aria-expanded="${state.previewOpen}" title="${state.previewOpen ? "Collapse" : "Expand"} live preview">
+            <span class="rt-preview-label">Live preview</span>
+            <span class="rt-caret">${state.previewOpen ? "▾" : "▸"}</span>
+          </button>
+          ${state.previewOpen ? `<div class="rt-preview-body" id="rt-preview-body"></div>` : ""}
+        </div>
         <div class="ph-help">
           <p class="lbl">Available placeholders</p>
           ${PLACEHOLDERS.map(([p, d]) => `<p><code>${esc(p)}</code> — ${esc(d)}</p>`).join("")}
@@ -562,6 +597,14 @@ function renderPreview() {
   if (el) el.innerHTML = previewHtml();
 }
 
+function renderRichPreview() {
+  const el = $("#rt-preview-body");
+  if (!el) return;
+  const text = fill(state.settings.body, { ...PLACEHOLDER_SAMPLES, assignments: TABLE_MARKER });
+  const html = htmlBody(text, view ? view.assignments : [], state.links);
+  el.innerHTML = html || "<p style=\"color:#94a3b8;font-size:13px;\">(empty body)</p>";
+}
+
 /* ================================================================
    Events
 ================================================================ */
@@ -587,6 +630,7 @@ document.addEventListener("click", (e) => {
     case "copy-email": copyEmail(el.dataset.key); break;
     case "copy-html": copyHtml(el.dataset.key); break;
     case "toggle-body-view": state.bodyView = el.dataset.view === "text" ? "text" : "html"; renderPreview(); break;
+    case "toggle-preview": state.previewOpen = !state.previewOpen; render(); break;
     case "download-csv": {
       const ok = downloadText("360-assessment-mail-merge.csv", toMailMergeCsv(view.emails), "text/csv");
       flash("export-flash", ok ? "Mail-merge CSV downloaded ✓" : "Download blocked — use Copy instead.");
@@ -595,6 +639,37 @@ document.addEventListener("click", (e) => {
     case "download-txt": {
       const ok = downloadText("360-assessment-emails.txt", toAllText(view.emails));
       flash("export-flash", ok ? "Text file downloaded ✓" : "Download blocked — use Copy instead.");
+      break;
+    }
+    case "rt-format": {
+      const ta = $("#body-template");
+      if (!ta) break;
+      const wrap = el.dataset.wrap;
+      const block = el.dataset.block;
+      const { selectionStart: s, selectionEnd: e2, value } = ta;
+      if (wrap) {
+        const sel = value.slice(s, e2) || "text";
+        ta.value = value.slice(0, s) + wrap + sel + wrap + value.slice(e2);
+        state.settings.body = ta.value;
+        ta.focus();
+        ta.selectionStart = s + wrap.length;
+        ta.selectionEnd = s + wrap.length + sel.length;
+      } else if (block) {
+        const lineStart = value.lastIndexOf("\n", s - 1) + 1;
+        let lineEnd = value.indexOf("\n", e2);
+        if (lineEnd === -1) lineEnd = value.length;
+        const seg = value.slice(lineStart, lineEnd);
+        const prefix = block === "number" ? "1. " : "- ";
+        const numbered = seg.split("\n").map((l, i) => (block === "number" ? `${i + 1}. ${l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "")}` : l.startsWith(prefix) ? l : `${prefix}${l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "")}`));
+        ta.value = value.slice(0, lineStart) + numbered.join("\n") + value.slice(lineEnd);
+        state.settings.body = ta.value;
+        ta.focus();
+        ta.selectionStart = lineStart;
+        ta.selectionEnd = lineStart + numbered.join("\n").length;
+      }
+      view = derived();
+      renderRichPreview();
+      renderPreview();
       break;
     }
   }
@@ -633,6 +708,7 @@ document.addEventListener("input", (e) => {
   } else if (role === "setting") {
     state.settings[el.dataset.key] = el.value;
     view = derived();
+    if (el.dataset.key === "body") renderRichPreview();
     renderPreview();
   } else if (role === "search") {
     state.search = el.value;

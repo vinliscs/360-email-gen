@@ -9,11 +9,17 @@ export const defaultSettings = {
   subject: "360° Assessment – Action Required ({officer_count} form{plural})",
   body: `Dear {assessor_name},
 
-As part of our 360-degree assessment exercise at {org}, you have been identified as a feedback provider for the following officer{plural}:
+As part of our **360° assessment exercise** at {org}, you have been identified as a feedback provider for the following officer{plural}:
 
 {assignments}
 
-Kindly complete the form{plural} by {deadline}. Your responses are confidential and will be used for development purposes only.
+**What to do next:**
+
+1. Open each form link in the table above
+2. Complete and submit one form per officer
+3. Finish everything by **{deadline}**
+
+Your responses are *confidential* and will be used for development purposes only.
 
 Thank you for your time and participation.
 
@@ -32,6 +38,63 @@ const fill = (tpl, vars) => tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? `{${k
 
 const htmlEscape = (s = "") =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* ----------------------------------------------------------------
+   Minimal rich text for the email body template.
+   Supported inline markup (after escaping, so it is injection-safe):
+     **bold**  __underline__  *italic*  `code`
+   Block markup (line-based):
+     - item / * item      -> bullet list (<ul><li>…)
+     1. item / 2. item    -> numbered list (<ol><li>…)
+   Consecutive list lines collapse into a single list; anything else
+   stays a paragraph. Plain bodies without any markup render exactly
+   as before (<p> per blank-line-separated block, single \n -> <br>).
+---------------------------------------------------------------- */
+
+const INLINE_RE = /(\*\*|__|\*|`)([\s\S]+?)\1/g;
+
+export function richTextToHtml(text = "") {
+  const escInline = (s) =>
+    htmlEscape(s).replace(INLINE_RE, (m, tag, inner) => {
+      if (tag === "**") return `<strong>${inner}</strong>`;
+      if (tag === "__") return `<u>${inner}</u>`;
+      if (tag === "*") return `<em>${inner}</em>`;
+      return `<code>${inner}</code>`;
+    });
+
+  const P_STYLE = 'style="margin:0 0 12px;font-family:Arial,sans-serif;font-size:14px;color:#1f2937;"';
+  const LI_STYLE = 'style="font-family:Arial,sans-serif;font-size:14px;color:#1f2937;"';
+  const UL_STYLE = 'style="margin:0 0 12px;padding-left:22px;font-family:Arial,sans-serif;font-size:14px;color:#1f2937;"';
+
+  const blocks = String(text).split(/\n{2,}/);
+  const out = [];
+  let list = null; // { tag: "ul" | "ol", items: [] }
+  const closeList = () => {
+    if (list) {
+      out.push(`<${list.tag} ${UL_STYLE}>${list.items.map((li) => `<li ${LI_STYLE}>${escInline(li)}</li>`).join("")}</${list.tag}>`);
+      list = null;
+    }
+  };
+  const BULLET_RE = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/;
+
+  for (const raw of blocks) {
+    const block = raw.trim();
+    if (!block) continue;
+    const lines = block.split("\n");
+    const first = BULLET_RE.exec(lines[0].trim());
+    if (first && lines.every((l) => BULLET_RE.test(l.trim()))) {
+      const ordered = /^\d/.test(first[0].trim());
+      if (!list || (ordered ? list.tag !== "ol" : list.tag !== "ul")) closeList();
+      if (!list) list = { tag: ordered ? "ol" : "ul", items: [] };
+      for (const l of lines) list.items.push(BULLET_RE.exec(l.trim())[1]);
+      continue;
+    }
+    closeList();
+    out.push(`<p ${P_STYLE}>${escInline(block).replace(/\n/g, "<br />")}</p>`);
+  }
+  closeList();
+  return out.join("\n");
+}
 
 // Inline styles so the table survives Gmail / Outlook sanitising
 const TH_STYLE = 'style="padding:8px 14px;border:1px solid #d1d5db;background:#f3f4f6;text-align:left;font-family:Arial,sans-serif;font-size:14px;color:#1f2937;"';
@@ -78,14 +141,17 @@ export function formatAssignmentsHtml(list, links) {
   return `<table style="border-collapse:collapse;margin:8px 0;">${head}${body}</table>`;
 }
 
-const TABLE_MARKER = "\u0000TABLE\u0000";
+export const TABLE_MARKER = "\u0000TABLE\u0000";
 
 // Turns the plain-text template into an HTML email body:
-// blank-line-separated paragraphs become <p>, the assignments marker becomes the table
+// blank-line-separated blocks become <p> (with **bold**, __underline__, *italic*,
+// `code` inline and - / 1. lists), the assignments marker becomes the table
 export function htmlBody(text, assignments, links) {
-  const paras = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
-  return paras
-    .map((p) => (p === TABLE_MARKER ? formatAssignmentsHtml(assignments, links) : `<p style="margin:0 0 12px;font-family:Arial,sans-serif;font-size:14px;color:#1f2937;">${htmlEscape(p).replace(/\n/g, "<br />")}</p>`))
+  return String(text)
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => (p === TABLE_MARKER ? formatAssignmentsHtml(assignments, links) : richTextToHtml(p)))
     .join("\n");
 }
 
