@@ -50,8 +50,10 @@ then open <http://localhost:8000>.
    pre-formatted template ships by default (bold headings, a numbered "what to do next" list, placeholders
    for org / deadline / signature), so a first-time user can load the sample roster and click straight
    through to export. The body template supports simple rich text: `**bold**`, `__underline__`, `*italic*`,
-   `` `code` `` inline, and `- item` / `1. item` lists (a small toolbar above the template inserts them,
-   with a collapsible live preview underneath). Preview the email as **HTML** (a real `<table>`, exactly as
+   `` `code` ``, and `[red]…[/red]` / `[yellow]…[/yellow]` / `[green]…[/green]` / `[blue]…[/blue]` for
+   coloured text (HTML version only — colours are stripped from the plain-text body), plus `- item` /
+   `1. item` lists (a small toolbar above the template inserts them, with a collapsible live preview
+   underneath). Preview the email as **HTML** (a real `<table>`, exactly as
    recipients will see it) or as **plain text**, then copy a single email (text or HTML), open it in your
    mail app, or export:
    - **Mail-merge CSV** (To / Subject / Body / BodyHTML) for GMass, YAMM, etc. Map `Body` for

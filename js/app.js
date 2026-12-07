@@ -1,7 +1,7 @@
 // app.js — state, rendering and event wiring
 
 import { REL_ORDER, linkKey, relSort, autoDetectMapping, computeAssignments } from "./model.js";
-import { defaultSettings, buildEmails, htmlBody, TABLE_MARKER, SAMPLE_CSV } from "./email.js";
+import { defaultSettings, buildEmails, htmlBody, TABLE_MARKER, SAMPLE_CSV, COLORS } from "./email.js";
 
 // Local copy of the {placeholder} filler so the live preview can substitute sample values
 const fill = (tpl, vars) => String(tpl).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? `{${k}}`);
@@ -593,9 +593,11 @@ function step4Html() {
             <button type="button" class="rt-btn" data-action="rt-format" data-wrap="*" title="Italic — wrap selection in *…*"><i>I</i></button>
             <button type="button" class="rt-btn" data-action="rt-format" data-wrap="&#96;" title="Code — wrap selection in backticks"><code>&lt;/&gt;</code></button>
             <span class="rt-sep"></span>
+            ${Object.entries(COLORS).map(([name, hex]) => `<button type="button" class="rt-btn rt-color" data-action="rt-format" data-color="${name}" title="${name[0].toUpperCase() + name.slice(1)} text — wrap selection in [${name}]…[/${name}]"><span class="rt-swatch" style="background:${hex}"></span></button>`).join("")}
+            <span class="rt-sep"></span>
             <button type="button" class="rt-btn" data-action="rt-format" data-block="bullet" title="Bullet list — prefix selected lines with “- ”">• List</button>
             <button type="button" class="rt-btn" data-action="rt-format" data-block="number" title="Numbered list — prefix selected lines with “1. ”">1. List</button>
-            <span class="rt-hint">rich text: <code>**bold**</code> <code>__underline__</code> <code>*italic*</code> <code>&#96;code&#96;</code> · lists: <code>- item</code> or <code>1. item</code></span>
+            <span class="rt-hint">rich text: <code>**bold**</code> <code>__underline__</code> <code>*italic*</code> <code>&#96;code&#96;</code> <code>[red]…[/red]</code> <code>[yellow]…[/yellow]</code> <code>[green]…[/green]</code> <code>[blue]…[/blue]</code> · lists: <code>- item</code> or <code>1. item</code></span>
           </div>
           <textarea class="ta mono" id="body-template" rows="10" data-role="setting" data-key="body">${esc(s.body)}</textarea>
         </div>
@@ -698,8 +700,16 @@ document.addEventListener("click", (e) => {
       if (!ta) break;
       const wrap = el.dataset.wrap;
       const block = el.dataset.block;
+      const color = el.dataset.color;
       const { selectionStart: s, selectionEnd: e2, value } = ta;
-      if (wrap) {
+      if (color) {
+        const sel = value.slice(s, e2) || "text";
+        ta.value = value.slice(0, s) + `[${color}]` + sel + `[/${color}]` + value.slice(e2);
+        state.settings.body = ta.value;
+        ta.focus();
+        ta.selectionStart = s + color.length + 3;
+        ta.selectionEnd = s + color.length + 3 + sel.length;
+      } else if (wrap) {
         const sel = value.slice(s, e2) || "text";
         ta.value = value.slice(0, s) + wrap + sel + wrap + value.slice(e2);
         state.settings.body = ta.value;

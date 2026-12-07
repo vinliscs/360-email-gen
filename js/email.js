@@ -43,6 +43,9 @@ const htmlEscape = (s = "") =>
    Minimal rich text for the email body template.
    Supported inline markup (after escaping, so it is injection-safe):
      **bold**  __underline__  *italic*  `code`
+     [red]…[/red]  [yellow]…[/yellow]  [green]…[/green]  [blue]…[/blue]
+       -> <span style="color:…"> (fixed palette; colours cannot span
+          paragraphs and are stripped from the plain-text version)
    Block markup (line-based):
      - item / * item      -> bullet list (<ul><li>…)
      1. item / 2. item    -> numbered list (<ol><li>…)
@@ -53,14 +56,25 @@ const htmlEscape = (s = "") =>
 
 const INLINE_RE = /(\*\*|__|\*|`)([\s\S]+?)\1/g;
 
+// Named text colours. Yellow is a readable amber — pure #ffff00 is
+// illegible on the white email background.
+export const COLORS = { red: "#dc2626", yellow: "#ca8a04", green: "#16a34a", blue: "#2563eb" };
+const COLOR_RE = new RegExp(`\\[(${Object.keys(COLORS).join("|")})\\]([\\s\\S]+?)\\[/\\1\\]`, "g");
+
+// Plain-text outputs (mailto, Body column, .txt) cannot show colour —
+// strip the markers and keep just the text.
+export const stripColor = (s = "") => String(s).replace(COLOR_RE, "$2");
+
 export function richTextToHtml(text = "") {
   const escInline = (s) =>
-    htmlEscape(s).replace(INLINE_RE, (m, tag, inner) => {
-      if (tag === "**") return `<strong>${inner}</strong>`;
-      if (tag === "__") return `<u>${inner}</u>`;
-      if (tag === "*") return `<em>${inner}</em>`;
-      return `<code>${inner}</code>`;
-    });
+    htmlEscape(s)
+      .replace(COLOR_RE, (m, name, inner) => `<span style="color:${COLORS[name]};">${inner}</span>`)
+      .replace(INLINE_RE, (m, tag, inner) => {
+        if (tag === "**") return `<strong>${inner}</strong>`;
+        if (tag === "__") return `<u>${inner}</u>`;
+        if (tag === "*") return `<em>${inner}</em>`;
+        return `<code>${inner}</code>`;
+      });
 
   const P_STYLE = 'style="margin:0 0 12px;font-family:Arial,sans-serif;font-size:14px;color:#1f2937;"';
   const LI_STYLE = 'style="font-family:Arial,sans-serif;font-size:14px;color:#1f2937;"';
@@ -182,8 +196,8 @@ export function buildEmails(assignments, links, settings) {
       assignments: formatAssignments(e.assignments, links),
       signature: settings.signature.trim() || "The HR Team",
     };
-    e.subject = fill(settings.subject, vars);
-    e.body = fill(settings.body, vars);
+    e.subject = stripColor(fill(settings.subject, vars));
+    e.body = stripColor(fill(settings.body, vars));
     e.bodyHtml = htmlBody(fill(settings.body, { ...vars, assignments: TABLE_MARKER }), e.assignments, links);
   }
   return emails.sort((a, b) => (a.assessorName || a.to).localeCompare(b.assessorName || b.to));
