@@ -17,6 +17,7 @@ The initiative aims to assess and enhance the competency levels of officers with
 
 As part of this initiative, the **360-Degree Readiness Profiling Evaluation** is being conducted to gather comprehensive, multi-source feedback on the competencies of selected officers through self-evaluation and evaluations by their respective supervisors, peers and subordinates, where applicable.
 
+
 **1. Assigned Evaluations**
 
 We kindly seek your cooperation in completing **ALL** evaluation(s) assigned to you, as detailed below:
@@ -27,15 +28,19 @@ We kindly seek your cooperation in completing **ALL** evaluation(s) assigned to 
 
 Kindly complete and submit the evaluation form for each assignment listed above. Before proceeding, please ensure that you have selected the correct link for each officer and evaluation role.
 
+
 **2. Enquiries and Assistance**
+
 Should you require any clarification or encounter technical difficulties in assessing or completing the evaluatoin forms, please contact the SRPE Secretariat:
+
 - **Cik Nurhamizah** - 019-467 9745 / hamizah@leadinstitute.com.my
 - **Pn. Erna Eleanor** - 018-986 3038 / erna94@leadinstitute.com.my
+
 We greatly appreciate your time, cooperation and valuable contribution towards the successful implementation of this exercise and the continuous professional development of the Sarawak Civil Service.
 
 Thank you.
-
-
+ 
+ 
 Best regards,
 
 **SRPE Secretariat**
