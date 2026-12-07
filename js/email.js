@@ -3,27 +3,45 @@
 import { relSort } from "./model.js";
 
 export const defaultSettings = {
-  org: "our organisation",
+  org: "",
   deadline: "",
-  signature: "The HR Team",
+  signature: "",
   subject: "360° Assessment – Action Required ({officer_count} form{plural})",
   body: `Dear {assessor_name},
 
-As part of our **360° assessment exercise** at {org}, you have been identified as a feedback provider for the following officer{plural}:
+*Warmest greetings from the Leadership Institute of Sarawak Civil Service (LISCS).*
+
+The Leadership Institute of Sarawak Civil Service (The Institute) is currently undertaking the **State Readiness Profiling Exercise (SRPE): Department of the Premier of Sarawak (Phase 1 - Cohort 1)**.
+
+The initiative aims to assess and enhance the competency levels of officers within the Sarawak Civil Service (SCS), supporting continuous professional development and talent readiness.
+
+As part of this initiative, the **360-Degree Readiness Profiling Evaluation** is being conducted to gather comprehensive, multi-source feedback on the competencies of selected officers through self-evaluation and evaluations by their respective supervisors, peers and subordinates, where applicable.
+
+**1. Assigned Evaluations**
+
+We kindly seek your cooperation in completing **ALL** evaluation(s) assigned to you, as detailed below:
 
 {assignments}
 
-**What to do next:**
+**[red]Submission deadline:[/red] Wednesday, 30 December 2026, at 11:59 PM.**
 
-1. Open each form link in the table above
-2. Complete and submit one form per officer
-3. Finish everything by **{deadline}**
+Kindly complete and submit the evaluation form for each assignment listed above. Before proceeding, please ensure that you have selected the correct link for each officer and evaluation role.
 
-Your responses are *confidential* and will be used for development purposes only.
+**2. Enquiries and Assistance**
+Should you require any clarification or encounter technical difficulties in assessing or completing the evaluatoin forms, please contact the SRPE Secretariat:
+- **Cik Nurhamizah** - 019-467 9745 / hamizah@leadinstitute.com.my
+- **Pn. Erna Eleanor** - 018-986 3038 / erna94@leadinstitute.com.my
+We greatly appreciate your time, cooperation and valuable contribution towards the successful implementation of this exercise and the continuous professional development of the Sarawak Civil Service.
 
-Thank you for your time and participation.
+Thank you.
 
-{signature}`,
+
+Best regards,
+
+**SRPE Secretariat**
+Data and Analytics Department
+Leadership Institute of Sarawak Civil Service
+`,
 };
 
 export const SAMPLE_CSV = `Officer Name,Officer Email,Officer Grade,Peer,Peer Email,Subordinate,Subordinate Email,Supervisor,Supervisor Email
